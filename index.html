@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>FlowTask | Persistent To-Do List</title>
+  <!-- Tailwind CSS v3 + Font Awesome Icons + Google Fonts for cleaner look -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Custom config to override default Tailwind behavior (keep subtle) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    body {
+      background: linear-gradient(145deg, #f1f5f9 0%, #e6edf4 100%);
+      min-height: 100vh;
+    }
+    /* custom smooth scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #5b6e8c;
+    }
+    /* subtle fade-in animation for tasks */
+    .task-enter {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    /* checkbox custom styles + completion transition */
+    .task-check:checked + .task-text {
+      text-decoration: line-through;
+      color: #9ca3af;
+    }
+    .task-text {
+      transition: all 0.2s ease;
+    }
+    .task-item:hover .task-actions {
+      opacity: 1;
+      visibility: visible;
+    }
+    .task-actions {
+      transition: opacity 0.2s ease, visibility 0.2s;
+    }
+    /* glass card effect */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(2px);
+      box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0,0,0,0.02);
+    }
+    .input-focus-ring:focus {
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.3);
+      outline: none;
+      border-color: #3b82f6;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center p-5 md:p-8">
+
+  <div class="w-full max-w-2xl mx-auto">
+    <!-- header with ambient design -->
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center bg-white/50 backdrop-blur-sm rounded-2xl px-5 py-2 shadow-sm mb-3">
+        <i class="fas fa-check-double text-indigo-500 mr-2 text-lg"></i>
+        <span class="text-sm font-semibold tracking-wide text-slate-600">persistent storage</span>
+      </div>
+      <h1 class="text-4xl md:text-5xl font-bold bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">FlowTask</h1>
+      <p class="text-slate-500 mt-2 text-sm font-medium">Tasks live in your browser · never lose progress</p>
+    </div>
+
+    <!-- main todo card -->
+    <div class="glass-card rounded-2xl overflow-hidden shadow-xl border border-white/40">
+      <!-- add task area -->
+      <div class="p-5 md:p-6 border-b border-slate-200/80 bg-white/50">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-grow">
+            <i class="fas fa-pen-alt absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" id="taskInput" placeholder="Write a new task... e.g., 'Buy groceries'" 
+                   class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white shadow-sm focus:border-indigo-300 input-focus-ring transition-all text-slate-700 font-medium">
+          </div>
+          <button id="addTaskBtn" 
+                  class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-indigo-200/30 active:scale-[0.97]">
+            <i class="fas fa-plus-circle text-sm"></i>
+            <span>Add task</span>
+          </button>
+        </div>
+        <!-- optional quick hint -->
+        <p class="text-xs text-slate-400 mt-2 ml-1"><i class="far fa-keyboard mr-1"></i> Press Enter to add task</p>
+      </div>
+
+      <!-- filter & stats bar -->
+      <div class="px-5 md:px-6 pt-4 pb-2 bg-white/40 flex flex-wrap justify-between items-center gap-y-2">
+        <div class="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl shadow-inner">
+          <button data-filter="all" class="filter-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all" id="filterAll">All</button>
+          <button data-filter="active" class="filter-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all" id="filterActive">Active</button>
+          <button data-filter="completed" class="filter-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all" id="filterCompleted">Completed</button>
+        </div>
+        <div class="flex items-center gap-4 text-sm">
+          <span id="taskCounter" class="bg-slate-100 px-3 py-1 rounded-full text-slate-600 font-semibold text-xs shadow-inner">0 tasks</span>
+          <button id="clearCompletedBtn" class="text-rose-500 hover:text-rose-700 text-xs font-medium transition flex items-center gap-1 bg-rose-50/80 px-3 py-1 rounded-full hover:bg-rose-100">
+            <i class="fas fa-trash-alt text-xs"></i>
+            <span>Clear completed</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- tasks list container (dynamic) -->
+      <div class="max-h-[450px] overflow-y-auto custom-scroll">
+        <ul id="taskList" class="divide-y divide-slate-100 bg-white/30">
+          <!-- dynamic tasks injected via JS -->
+          <li class="py-6 text-center text-slate-400 italic text-sm flex justify-center gap-2 items-center">
+            <i class="fa-regular fa-clipboard"></i> <span>Your tasks will appear here ✨</span>
+          </li>
+        </ul>
+      </div>
+      
+      <!-- footer note -->
+      <div class="px-5 py-3 text-center text-[11px] text-slate-400 border-t border-slate-100 bg-white/30 flex justify-between">
+        <span><i class="far fa-save mr-1"></i> Auto-saved to local storage</span>
+        <span><i class="far fa-clock"></i> persistent across sessions</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- APP STATE ----------
+    let tasks = [];        // each task: { id, text, completed }
+    let currentFilter = "all";   // 'all', 'active', 'completed'
+
+    // DOM elements
+    const taskInput = document.getElementById("taskInput");
+    const addBtn = document.getElementById("addTaskBtn");
+    const taskListEl = document.getElementById("taskList");
+    const taskCounterSpan = document.getElementById("taskCounter");
+    const clearCompletedBtn = document.getElementById("clearCompletedBtn");
+    
+    // Filter buttons
+    const filterAllBtn = document.getElementById("filterAll");
+    const filterActiveBtn = document.getElementById("filterActive");
+    const filterCompletedBtn = document.getElementById("filterCompleted");
+    const filterBtns = [filterAllBtn, filterActiveBtn, filterCompletedBtn];
+
+    // ---------- HELPER FUNCTIONS (LocalStorage) ----------
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem("flowtask_app", JSON.stringify(tasks));
+      } catch(e) {
+        console.warn("localStorage error", e);
+      }
+    }
+
+    function loadFromLocalStorage() {
+      const stored = localStorage.getItem("flowtask_app");
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            tasks = parsed;
+            // backward compatibility: ensure each task has all necessary fields
+            tasks = tasks.filter(t => t && typeof t === 'object').map(t => ({
+              id: t.id || Date.now() + Math.random(),
+              text: t.text || "Untitled",
+              completed: t.completed === true
+            }));
+          } else {
+            tasks = [];
+          }
+        } catch(e) {
+          tasks = [];
+        }
+      } else {
+        // default demo tasks for better first impression (non-empty showcase)
+        tasks = [
+          { id: "demo1", text: "⭐ Click the checkbox to mark complete", completed: false },
+          { id: "demo2", text: "📌 Edit? Just double-click any task text", completed: false },
+          { id: "demo3", text: "🗑️ Hover and click dustbin to delete", completed: true },
+          { id: "demo4", text: "✨ Tasks saved automatically! Refresh the page.", completed: false }
+        ];
+        saveToLocalStorage();
+      }
+    }
+
+    // ---------- CORE RENDER (based on currentFilter) ----------
+    function renderTasks() {
+      if (!taskListEl) return;
+
+      // filter tasks according to currentFilter
+      let filteredTasks = [];
+      if (currentFilter === "all") {
+        filteredTasks = [...tasks];
+      } else if (currentFilter === "active") {
+        filteredTasks = tasks.filter(task => !task.completed);
+      } else if (currentFilter === "completed") {
+        filteredTasks = tasks.filter(task => task.completed);
+      }
+
+      // update counter (statistics: total tasks & pending)
+      const totalTasks = tasks.length;
+      const activeTasks = tasks.filter(t => !t.completed).length;
+      const completedTasks = tasks.filter(t => t.completed).length;
+      
+      // elegant counter text
+      if (totalTasks === 0) {
+        taskCounterSpan.innerHTML = `✨ 0 tasks`;
+      } else {
+        taskCounterSpan.innerHTML = `<span class="font-bold">${activeTasks}</span> active / ${totalTasks} total`;
+      }
+      
+      // if no tasks in filtered view => show empty placeholder
+      if (filteredTasks.length === 0) {
+        let emptyMessage = "";
+        if (totalTasks === 0) {
+          emptyMessage = "🌱 No tasks yet. Add something above!";
+        } else if (currentFilter === "active") {
+          emptyMessage = "🎉 All done! No active tasks left.";
+        } else if (currentFilter === "completed") {
+          emptyMessage = "📭 No completed tasks yet. Finish some!";
+        } else {
+          emptyMessage = "📋 List is empty. Start by typing a task.";
+        }
+        taskListEl.innerHTML = `
+          <li class="flex flex-col items-center justify-center py-10 px-4 text-slate-400 gap-2">
+            <i class="fa-regular fa-smile-wink text-3xl opacity-60"></i>
+            <span class="text-sm font-medium">${emptyMessage}</span>
+          </li>
+        `;
+        return;
+      }
+      
+      // render tasks with micro-interaction classes
+      const fragment = document.createDocumentFragment();
+      filteredTasks.forEach(task => {
+        const li = document.createElement("li");
+        li.className = "task-item group flex items-center justify-between px-5 py-3 hover:bg-indigo-50/30 transition-all duration-150 border-b border-slate-100 last:border-0";
+        li.setAttribute("data-task-id", task.id);
+        li.style.animation = "fadeSlideUp 0.2s ease-out";
+        
+        // left section: checkbox + text (inline editable double-click)
+        const leftDiv = document.createElement("div");
+        leftDiv.className = "flex items-center gap-3 flex-1 min-w-0";
+        
+        // custom styled checkbox
+        const checkWrapper = document.createElement("div");
+        checkWrapper.className = "relative flex items-center justify-center";
+        const checkBox = document.createElement("input");
+        checkBox.type = "checkbox";
+        checkBox.checked = task.completed;
+        checkBox.className = "task-check w-5 h-5 rounded-md border-2 border-slate-300 text-indigo-600 focus:ring-indigo-200 focus:ring-2 focus:ring-offset-0 cursor-pointer transition-all accent-indigo-500";
+        checkBox.addEventListener("change", (e) => {
+          e.stopPropagation();
+          toggleTaskCompletion(task.id);
+        });
+        checkWrapper.appendChild(checkBox);
+        
+        // task text with inline edit (double click)
+        const textSpan = document.createElement("span");
+        textSpan.className = `task-text text-slate-700 font-medium text-[15px] break-all leading-relaxed ${task.completed ? 'line-through text-slate-400' : ''}`;
+        textSpan.innerText = task.text;
+        textSpan.setAttribute("data-original-text", task.text);
+        textSpan.title = "Double-click to edit";
+        
+        // make editable on double click
+        textSpan.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          enableInlineEditing(textSpan, task.id);
+        });
+        
+        leftDiv.appendChild(checkWrapper);
+        leftDiv.appendChild(textSpan);
+        
+        // actions container (delete & edit icons)
+        const actionsDiv = document.createElement("div");
+        actionsDiv.className = "task-actions flex items-center gap-2 opacity-0 visibility-hidden md:opacity-0 md:group-hover:opacity-100 md:group-hover:visible transition-all duration-150";
+        
+        // edit icon (secondary, double-click already works but add an icon for clarity)
+        const editIcon = document.createElement("button");
+        editIcon.className = "text-slate-400 hover:text-indigo-600 transition p-1 rounded-full hover:bg-indigo-100 w-7 h-7 flex items-center justify-center";
+        editIcon.innerHTML = '<i class="fas fa-pencil-alt text-xs"></i>';
+        editIcon.title = "Edit task (double-click text)";
+        editIcon.addEventListener("click", (e) => {
+          e.stopPropagation();
+          enableInlineEditing(textSpan, task.id);
+        });
+        
+        // delete button
+        const delIcon = document.createElement("button");
+        delIcon.className = "text-slate-400 hover:text-rose-500 transition p-1 rounded-full hover:bg-rose-100 w-7 h-7 flex items-center justify-center";
+        delIcon.innerHTML = '<i class="fas fa-trash-alt text-xs"></i>';
+        delIcon.title = "Delete task";
+        delIcon.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteTaskById(task.id);
+        });
+        
+        actionsDiv.appendChild(editIcon);
+        actionsDiv.appendChild(delIcon);
+        li.appendChild(leftDiv);
+        li.appendChild(actionsDiv);
+        fragment.appendChild(li);
+      });
+      
+      // clear and attach new list
+      taskListEl.innerHTML = "";
+      taskListEl.appendChild(fragment);
+    }
+    
+    // inline editing handler (smart & saves on blur / enter)
+    function enableInlineEditing(textSpan, taskId) {
+      // if already editing, avoid duplicate
+      if (textSpan.querySelector('input')) return;
+      const originalText = tasks.find(t => t.id === taskId)?.text || textSpan.innerText;
+      
+      const inputField = document.createElement("input");
+      inputField.type = "text";
+      inputField.value = originalText;
+      inputField.className = "w-full bg-white border border-indigo-300 rounded-lg px-2 py-1 text-slate-800 font-medium shadow-sm focus:ring-1 focus:ring-indigo-400 outline-none";
+      inputField.style.minWidth = "120px";
+      
+      const saveEdit = () => {
+        const newValue = inputField.value.trim();
+        if (newValue !== "" && newValue !== originalText) {
+          updateTaskText(taskId, newValue);
+        } else if (newValue === "") {
+          // if empty, revert without changes (just don't update)
+          // optionally show tiny toast but fine to ignore.
+        }
+        // replace back with textSpan
+        textSpan.innerText = tasks.find(t => t.id === taskId)?.text || originalText;
+        textSpan.style.display = "inline-block";
+        inputField.remove();
+        // reapply line-through style depending on completion state
+        const task = tasks.find(t => t.id === taskId);
+        if (task && task.completed) {
+          textSpan.classList.add("line-through", "text-slate-400");
+        } else {
+          textSpan.classList.remove("line-through", "text-slate-400");
+        }
+        renderTasks();  // ensure full sync but we also manually refresh structure better
+      };
+      
+      inputField.addEventListener("blur", saveEdit);
+      inputField.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          saveEdit();
+        }
+      });
+      
+      // hide original text and inject input
+      textSpan.style.display = "none";
+      textSpan.parentNode.insertBefore(inputField, textSpan.nextSibling);
+      inputField.focus();
+      inputField.select();
+    }
+    
+    // ---------- BUSINESS LOGIC (CRUD) ----------
+    function addNewTask() {
+      const rawText = taskInput.value.trim();
+      if (rawText === "") {
+        // subtle shake effect (optional)
+        taskInput.classList.add("border-rose-300");
+        setTimeout(() => taskInput.classList.remove("border-rose-300"), 500);
+        return;
+      }
+      const newTask = {
+        id: Date.now() + "-" + Math.random().toString(36).substr(2, 6),
+        text: rawText,
+        completed: false,
+      };
+      tasks.unshift(newTask);   // newest at the top
+      saveToLocalStorage();
+      taskInput.value = "";
+      taskInput.focus();
+      // if current filter hides new tasks (e.g., completed filter), we optionally keep filter but user expects to see new task -> change to 'all'? Not mandatory, but better UX.
+      // For natural behavior: if current filter is "completed", switching to "all" would be intrusive but we keep user filter. but task remains in storage.
+      renderTasks();
+    }
+    
+    function toggleTaskCompletion(taskId) {
+      const taskIndex = tasks.findIndex(t => t.id === taskId);
+      if (taskIndex !== -1) {
+        tasks[taskIndex].completed = !tasks[taskIndex].completed;
+        saveToLocalStorage();
+        renderTasks();
+      }
+    }
+    
+    function deleteTaskById(taskId) {
+      tasks = tasks.filter(t => t.id !== taskId);
+      saveToLocalStorage();
+      renderTasks();
+    }
+    
+    function updateTaskText(taskId, newText) {
+      const task = tasks.find(t => t.id === taskId);
+      if (task && newText.trim() !== "") {
+        task.text = newText.trim();
+        saveToLocalStorage();
+        renderTasks();
+      }
+    }
+    
+    function clearCompletedTasks() {
+      const hadCompleted = tasks.some(t => t.completed === true);
+      if (!hadCompleted) return;
+      tasks = tasks.filter(t => !t.completed);
+      saveToLocalStorage();
+      renderTasks();
+    }
+    
+    // set active filter and re-render, update button styles
+    function setFilter(filterType) {
+      currentFilter = filterType;
+      // update active style for filter buttons
+      filterBtns.forEach(btn => {
+        const btnFilter = btn.getAttribute("data-filter");
+        if (btnFilter === filterType) {
+          btn.classList.add("bg-white", "shadow-sm", "text-indigo-700", "font-semibold");
+          btn.classList.remove("text-slate-500", "hover:bg-slate-200/60");
+        } else {
+          btn.classList.remove("bg-white", "shadow-sm", "text-indigo-700", "font-semibold");
+          btn.classList.add("text-slate-500", "hover:bg-slate-200/60");
+        }
+      });
+      renderTasks();
+    }
+    
+    // ---------- EVENT LISTENERS & INITIALIZATION ----------
+    function initEventListeners() {
+      addBtn.addEventListener("click", addNewTask);
+      taskInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          addNewTask();
+        }
+      });
+      clearCompletedBtn.addEventListener("click", clearCompletedTasks);
+      
+      filterAllBtn.addEventListener("click", () => setFilter("all"));
+      filterActiveBtn.addEventListener("click", () => setFilter("active"));
+      filterCompletedBtn.addEventListener("click", () => setFilter("completed"));
+    }
+    
+    function init() {
+      loadFromLocalStorage();
+      initEventListeners();
+      // set default filter UI active state
+      setFilter("all");
+    }
+    
+    init();
+  </script>
+</body>
+</html>
+    
+</body>
+</html>
